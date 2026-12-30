@@ -1,0 +1,9 @@
+[Unit]
+Description=Dictation: the server that writes down what is said (it starts when somebody asks, and ends 15 minutes after the last)
+Requires=dictate-server.socket
+
+[Service]
+ExecStart=%h/.local/bin/dictate-server
+Restart=on-failure
+# stuck on the GPU it ignores SIGTERM; do not wait the default 90 s to start it again
+TimeoutStopSec=5

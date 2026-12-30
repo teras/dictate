@@ -1,0 +1,8 @@
+[Unit]
+Description=Dictation: the address of the server that writes down what is said
+
+[Socket]
+ListenStream=127.0.0.1:8611
+
+[Install]
+WantedBy=sockets.target

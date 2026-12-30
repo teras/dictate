@@ -1,0 +1,12 @@
+[Unit]
+Description=Dictation: types the dictated text (one RemoteDesktop portal session per login)
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/dictate --typist
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target
