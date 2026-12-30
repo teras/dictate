@@ -20,7 +20,7 @@ static int load(char **err) {
     static int once;
     if (!once++) transcribe_log_set(quiet, NULL);
     transcribe_status st = transcribe_open(path, NULL, NULL, &model);
-    if (st == TRANSCRIBE_OK) fprintf(stderr, "το μοντέλο φορτώθηκε σε %.1fs\n", now() - t0);
+    if (st == TRANSCRIBE_OK) fprintf(stderr, "the model was loaded in %.1fs\n", now() - t0);
     else {
         model = NULL;
         *err = fmt("%s: %s", path, transcribe_status_string(st));

@@ -1,15 +1,15 @@
 <!doctype html>
-<html lang="el">
+<html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Υπαγόρευση</title>
+<title>Dictation</title>
 <style>
 :root { color-scheme: light dark; accent-color: var(--accent); --bg: #f6f6f4; --card: #fff; --fg: #1c1c1a; --soft: #6f6e69; --line: #dedcd5; --accent: #1f6f5c; --bad: #b3382c }
 @media (prefers-color-scheme: dark) { :root { --bg: #171716; --card: #21211f; --fg: #ebeae5; --soft: #9b9991; --line: #383733; --accent: #6cc3ab; --bad: #ee8a7d } }
 * { box-sizing: border-box }
 body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, sans-serif }
 main { max-width: 760px; margin: 0 auto; padding: 32px 20px 64px }
-header { display: flex; align-items: baseline; gap: 12px; margin-bottom: 20px }
+header { display: flex; align-items: center; gap: 12px; margin-bottom: 20px }
 h1 { font-size: 22px; margin: 0 }
 #said { margin-left: auto; color: var(--soft); min-height: 1.5em }
 #said.bad { color: var(--bad) }
@@ -30,43 +30,59 @@ button.off:hover { color: var(--bad); border-color: var(--line) }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px }
 label { color: var(--soft); font-size: 13px }
 select { display: block; width: 100%; margin-top: 4px; font: inherit; font-size: 15px; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px }
+header select { width: auto; margin: 0 }
 </style>
 <main>
-<header><h1>Υπαγόρευση</h1><span id="said" role="status"></span></header>
+<header><h1 data-el="Υπαγόρευση">Dictation</h1><span id="said" role="status"></span>
+<select id="ui" aria-label="Interface"><option value="en">English</option><option value="el">Ελληνικά</option></select></header>
 <section>
-<h2>Γλώσσα</h2>
-<p>Με δεύτερη γλώσσα, το μοντέλο βρίσκει μόνο του ποια μιλάς.</p>
+<h2 data-el="Γλώσσα">Language</h2>
+<p data-el="Με δεύτερη γλώσσα, το μοντέλο βρίσκει μόνο του ποια μιλάς.">With a second language, the model finds by itself which one you speak.</p>
 <div class="two">
-<label>Πρώτη<select id="first"></select></label>
-<label>Δεύτερη<select id="second"></select></label>
+<label><span data-el="Πρώτη">First</span><select id="first"></select></label>
+<label><span data-el="Δεύτερη">Second</span><select id="second"></select></label>
 </div>
 </section>
+<section id="keys" hidden>
+<h2 data-el="Συντόμευση">Shortcut</h2>
+<p data-el="Ξεκινάει και τελειώνει την υπαγόρευση. Κάνε κλικ και πάτα τα πλήκτρα που θέλεις.">It starts a dictation and ends it. Click, and press the keys that you want.</p>
+<input type="text" id="shortcut" readonly>
+</section>
 <section>
-<h2>Λέξεις</h2>
-<p>Όσες το μοντέλο δεν ξέρει. Κεφαλαία και τόνοι δεν μετράνε.</p>
-<div class="row names"><span>Όπως γράφεται</span><span>Όπως ακούγεται, χωρισμένα με κόμμα</span></div>
+<h2 data-el="Λέξεις">Words</h2>
+<p data-el="Όσες το μοντέλο δεν ξέρει. Κεφαλαία και τόνοι δεν μετράνε.">Those that the model does not know. Capitals and Greek accents do not matter.</p>
+<div class="row names"><span data-el="Όπως γράφεται">As it is written</span><span data-el="Όπως ακούγεται, χωρισμένα με κόμμα">As it is heard, separated by commas</span></div>
 <div id="words"></div>
-<button id="add">Προσθήκη λέξης</button>
+<button id="add" data-el="Προσθήκη λέξης">Add a word</button>
 </section>
 <section>
-<h2>Σύμβολα</h2>
-<p>Λες το όνομα και γράφεται το σύμβολο. Η στίξη μπαίνει μόνο όπου τελειώνει κάτι, και όχι μετά από τις λέξεις που δηλώνεις (*ες: όσες τελειώνουν σε -ες). Τα emoji και τα υπόλοιπα μπαίνουν πάντα.</p>
-<div class="row mark names"><span>Σύμβολο</span><span>Όπως λέγεται, χωρισμένα με κόμμα</span><span>Όχι μετά από</span></div>
+<h2 data-el="Σύμβολα">Marks</h2>
+<p data-el="Λες το όνομα και γράφεται το σύμβολο. Η στίξη μπαίνει μόνο όπου τελειώνει κάτι, και όχι μετά από τις λέξεις που δηλώνεις (*ες: όσες τελειώνουν σε -ες). Τα emoji και τα υπόλοιπα μπαίνουν πάντα.">You say the name and the mark is written. Punctuation goes only where something ends, and not after the words that you give here (*ες: any that ends in -ες). Emoji and the rest are always written.</p>
+<div class="row mark names"><span data-el="Σύμβολο">Mark</span><span data-el="Όπως λέγεται, χωρισμένα με κόμμα">As it is said, separated by commas</span><span data-el="Όχι μετά από">Not after</span></div>
 <div id="marks"></div>
-<button id="add_mark">Προσθήκη συμβόλου</button>
-<label class="all">Όχι μετά από, για όλη τη στίξη<input type="text" id="common" spellcheck="false"></label>
+<button id="add_mark" data-el="Προσθήκη συμβόλου">Add a mark</button>
+<label class="all"><span data-el="Όχι μετά από, για όλη τη στίξη">Not after, for all punctuation</span><input type="text" id="common" spellcheck="false"></label>
 </section>
 <section>
-<h2>Δοκιμή</h2>
-<p>Γράψε μια φράση όπως σου βγήκε, για να δεις πώς διορθώνεται.</p>
-<input type="text" id="try" aria-label="Φράση για δοκιμή">
+<h2 data-el="Δοκιμή">Try it</h2>
+<p data-el="Γράψε μια φράση όπως σου βγήκε, για να δεις πώς διορθώνεται.">Write a sentence as you got it, to see how it is put right.</p>
+<input type="text" id="try" aria-label="Sentence to try">
 <div id="right" role="status"></div>
 </section>
 </main>
 <script>
 'use strict'
 const $ = id => document.getElementById(id)
-let notes = [], mark_notes = []
+let notes = [], mark_notes = [], ui = 'en'
+const T = (en, el) => ui === 'el' ? el : en
+const labels = [...document.querySelectorAll('[data-el]')].map(e => [e, e.textContent, e.dataset.el])
+const speak_as = l => {
+  ui = document.documentElement.lang = $('ui').value = l
+  for (const [e, en, el] of labels) e.textContent = T(en, el)
+  document.title = T('Dictation', 'Υπαγόρευση')
+  $('shortcut').ariaLabel = T('Shortcut', 'Συντόμευση')
+  $('try').ariaLabel = T('Sentence to try', 'Φράση για δοκιμή')
+}
 const say = (t, bad) => { $('said').textContent = t; $('said').className = bad ? 'bad' : '' }
 const send = async (path, fields) => {
   const body = new FormData()
@@ -75,7 +91,7 @@ const send = async (path, fields) => {
   if (!r.ok) throw new Error(t)
   return t
 }
-const failed = e => say(e instanceof TypeError ? 'Ο server δεν απαντά.' : e.message, true)
+const failed = e => say(e instanceof TypeError ? T('The server does not answer.', 'Ο server δεν απαντά.') : e.message, true)
 const clean = s => s.replace(/[\r\n=]+/g, ' ').trim()
 const values = r => [...r.querySelectorAll('input')].map(i => clean(i.value))
 const rows = box => [...$(box).children].map(values).filter(r => r[0] && r[1])
@@ -83,7 +99,7 @@ const list = () => [...notes, ...rows('words').map(r => r.join(' = '))].join('\n
 const no_bar = s => s.replaceAll('|', ' ').trim()
 const marks = () => [...mark_notes, ...rows('marks').map(r => r.map(no_bar)).filter(r => r[0] && r[1]).map(([mark, said, not]) => `${mark} = ${said}` + (not ? ` | ${not}` : '')),
   ...(no_bar(clean($('common').value)) ? ['| ' + no_bar(clean($('common').value))] : [])].join('\n') + '\n'
-const saved = () => { say('Αποθηκεύτηκε'); again() }
+const saved = () => { say(T('Saved', 'Αποθηκεύτηκε')); again() }
 const keep = () => send('/admin/words', { words: list() }).then(saved, failed)
 const keep_marks = () => send('/admin/marks', { marks: marks() }).then(saved, failed)
 let turn = 0
@@ -92,23 +108,26 @@ const again = () => {
   if (!text) { $('right').textContent = ''; return }
   send('/admin/try', { words: list(), marks: marks(), text }).then(t => { if (mine === turn) $('right').textContent = t }, failed)
 }
-const row = (right = '', heard = '') => put('words', 'row', keep, [[right, 'Όπως γράφεται'], [heard, 'Όπως ακούγεται']])
-const mark_row = (mark = '', said = '', not = '') => put('marks', 'row mark', keep_marks, [[mark, 'Σύμβολο'], [said, 'Όπως λέγεται'], [not, 'Όχι μετά από']])
+const row = (right = '', heard = '') => put('words', 'row', keep, [[right, T('As it is written', 'Όπως γράφεται')], [heard, T('As it is heard', 'Όπως ακούγεται')]])
+const mark_row = (mark = '', said = '', not = '') => put('marks', 'row mark', keep_marks, [[mark, T('Mark', 'Σύμβολο')], [said, T('As it is said', 'Όπως λέγεται')], [not, T('Not after', 'Όχι μετά από')]])
 function put(box, kind, keep, fields) {
   const r = document.createElement('div'); r.className = kind
   for (const [v, name] of fields) {
     const i = document.createElement('input'); i.type = 'text'; i.value = v; i.ariaLabel = name; i.spellcheck = false
     i.oninput = again
-    i.onchange = () => { const [a, b] = values(r); if (a && b) keep(); else say('Χρειάζονται και τα δύο πρώτα για να αποθηκευτεί.') }
+    i.onchange = () => { const [a, b] = values(r); if (a && b) keep(); else say(T('The first two are both needed for it to be saved.', 'Χρειάζονται και τα δύο πρώτα για να αποθηκευτεί.')) }
     r.append(i)
   }
-  const off = document.createElement('button'); off.className = 'off'; off.textContent = '✕'; off.title = off.ariaLabel = 'Αφαίρεση'
+  const off = document.createElement('button'); off.className = 'off'; off.textContent = '✕'; off.title = off.ariaLabel = T('Remove', 'Αφαίρεση')
   off.onclick = () => { r.remove(); keep() }
   r.append(off); $(box).append(r)
   return r
 }
 async function show(all) {
   const s = await (await fetch('/admin/state')).json()
+  speak_as(s.interface)
+  $('keys').hidden = !s.shortcut
+  $('shortcut').value = chosen = s.shortcut || ''
   if (all) {
     notes = []; $('words').replaceChildren()
     for (const line of s.words.split('\n')) {
@@ -127,15 +146,31 @@ async function show(all) {
     while (mark_notes.length && !mark_notes.at(-1)) mark_notes.pop()
     if (mark_notes.length) mark_notes.push('')
   }
-  const called = new Intl.DisplayNames('el', { type: 'language' }), named = l => { const n = called.of(l); return n[0].toUpperCase() + n.slice(1) }
-  const all_of = s.languages.map(l => [named(l), l]).sort((a, b) => a[0].localeCompare(b[0], 'el'))
+  const called = new Intl.DisplayNames(ui, { type: 'language' }), named = l => { const n = called.of(l); return n[0].toUpperCase() + n.slice(1) }
+  const all_of = s.languages.map(l => [named(l), l]).sort((a, b) => a[0].localeCompare(b[0], ui))
   $('first').replaceChildren(...all_of.map(([n, l]) => new Option(n, l, false, l === s.first)))
-  $('second').replaceChildren(new Option('Καμία', ''), ...all_of.filter(([, l]) => l !== s.first).map(([n, l]) => new Option(n, l, false, l === s.second)))
+  $('second').replaceChildren(new Option(T('None', 'Καμία'), ''), ...all_of.filter(([, l]) => l !== s.first).map(([n, l]) => new Option(n, l, false, l === s.second)))
 }
 const speak = () => {
   const first = $('first').value, second = $('second').value === first ? '' : $('second').value
-  send('/admin/languages', { first, second }).then(() => { say('Αποθηκεύτηκε'); show() }, failed)
+  send('/admin/languages', { first, second }).then(() => { say(T('Saved', 'Αποθηκεύτηκε')); show() }, failed)
 }
+// the keys by their numbers, which are those of Windows whatever the keyboard's language
+let chosen = ''
+const names = { 32: 'Space', 45: 'Insert', 46: 'Delete', 36: 'Home', 35: 'End', 33: 'PageUp', 34: 'PageDown', 37: 'Left', 39: 'Right', 38: 'Up', 40: 'Down', 19: 'Pause', 145: 'ScrollLock' }
+const key_name = n => names[n] || (n >= 112 && n <= 135 ? 'F' + (n - 111) : (n >= 48 && n <= 57) || (n >= 65 && n <= 90) ? String.fromCharCode(n) : '')
+$('shortcut').onfocus = () => { $('shortcut').value = T('Press the keys...', 'Πάτα τα πλήκτρα...') }
+$('shortcut').onblur = () => { $('shortcut').value = chosen }
+$('shortcut').onkeydown = e => {
+  const mods = (e.ctrlKey ? 'Ctrl+' : '') + (e.altKey ? 'Alt+' : '') + (e.shiftKey ? 'Shift+' : '') + (e.metaKey ? 'Win+' : '')
+  if (e.keyCode === 9 && !mods.replace('Shift+', '')) return
+  e.preventDefault()
+  if (e.keyCode === 27) { $('shortcut').blur(); return }
+  if ([16, 17, 18, 91, 92, 225].includes(e.keyCode)) { $('shortcut').value = mods; return }
+  const wanted = mods + key_name(e.keyCode)
+  send('/admin/shortcut', { shortcut: wanted }).then(() => { chosen = wanted; say(T('Saved', 'Αποθηκεύτηκε')) }, failed).then(() => $('shortcut').blur())
+}
+$('ui').onchange = () => send('/admin/interface', { interface: $('ui').value }).then(() => show(true)).then(() => say(T('Saved', 'Αποθηκεύτηκε')), failed)
 $('first').onchange = $('second').onchange = speak
 $('add').onclick = () => row().querySelector('input').focus()
 $('add_mark').onclick = () => mark_row().querySelector('input').focus()

@@ -1,3 +1,4 @@
+#define _GNU_SOURCE
 // make test
 #include <math.h>
 #include <stdio.h>
@@ -468,7 +469,30 @@ static void a_long_dictation_is_not_heard_from_the_beginning(void) {
     buf_free(&pcm);
 }
 
+static void the_languages_do_not_undo_each_other(void) {
+    char dir[] = "/tmp/dictate-test-XXXXXX";
+    const char *both[2];
+    CHECK(mkdtemp(dir) && !setenv("XDG_CONFIG_HOME", dir, 1), "no folder");
+    tongue_load();
+    CHECK(!greek, "not English at first");
+    CHECK(!tongue_choose(1) && !languages_choose("el", "en"), "not written");
+    greek = 0;
+    tongue_load();
+    languages_chosen(both);
+    CHECK(greek && !strcmp(both[0], "el") && both[1] && !strcmp(both[1], "en"), "one choice undid the other");
+    CHECK(!shortcut_saved() && !shortcut_save("Ctrl+F9"), "not written");
+    CHECK(!tongue_choose(0) && !languages_choose("el", "en"), "not written");
+    CHECK(shortcut_saved() && !strcmp(shortcut_saved(), "Ctrl+F9"), "the shortcut was lost");
+    tongue_load();
+    languages_chosen(both);
+    CHECK(!greek && !strcmp(both[0], "el") && both[1], "the messages' language changed the speech's");
+    char *file = conf_path("settings"), *sub = fmt("%s/dictate", dir);
+    remove(file), remove(sub), remove(dir);
+    free(file), free(sub);
+}
+
 int main(void) {
+    the_languages_do_not_undo_each_other();
     a_long_dictation_is_not_heard_from_the_beginning();
     unknown_words_are_put_right();
     a_phrase_may_be_left_as_it_is();

@@ -30,6 +30,9 @@ extern const char *const languages[]; // those that the model knows, the first t
 const char *language_known(const char *name); // the same of languages, or NULL
 void languages_chosen(const char *both[2]); // the second is NULL when there is none
 int languages_choose(const char *first, const char *second); // -1 and errno
+const char *shortcut_saved(void); // as "Ctrl+Alt+Space"; NULL when none was chosen. Only Windows has it: elsewhere it is the desktop's
+int shortcut_save(const char *name); // -1 and errno
+int tongue_choose(int el); // the language of the messages; -1 and errno
 int write_file(const char *path, const char *text, size_t n); // whole or not at all; -1 and errno
 
 // ---- model.c and grow.c: used by one thread alone ----

@@ -12,6 +12,8 @@
 
 #include "dictate.h"
 
+int greek;
+
 void buf_add(buf *b, const void *data, size_t n) {
     if (b->n + n + 1 > b->cap) {
         size_t c = b->cap ? b->cap : 4096;
@@ -38,6 +40,7 @@ double now(void) {
     return t.tv_sec + t.tv_nsec / 1e9;
 }
 
+#ifndef _WIN32 // windows/dictate.c has its own
 void die(const char *f, ...) {
     va_list a;
     va_start(a, f);
@@ -46,6 +49,7 @@ void die(const char *f, ...) {
     fputc('\n', stderr);
     exit(1);
 }
+#endif
 
 char *fmt(const char *f, ...) {
     va_list a;
@@ -81,6 +85,7 @@ void trim(char *s) {
     memmove(s, s + i, n - i + 1);
 }
 
+#ifndef _WIN32
 int run(char *const argv[], const char *in, size_t inlen, buf *out) {
     int pin[2], pout[2];
     if (pipe2(pin, O_CLOEXEC) < 0) return -1;
@@ -124,3 +129,4 @@ int run(char *const argv[], const char *in, size_t inlen, buf *out) {
     if (WIFEXITED(st)) return WEXITSTATUS(st) == 127 ? -1 : WEXITSTATUS(st);
     return -1;
 }
+#endif

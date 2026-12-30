@@ -9,6 +9,10 @@
 
 #include "dictate.h"
 
+#ifndef PATIENCE
+#define PATIENCE 8 // seconds to wait for an answer, besides those that go by the audio
+#endif
+
 // ---- HTTP, enough for a server on this machine ----
 
 static int dial(const char *base, int timeout_s, char **host_out) {
@@ -115,10 +119,10 @@ char *transcribe(const char *base, const char *pcm, size_t n, size_t *over, int 
     buf body = {0};
     // The server answers only when it is done; one stuck on the GPU never does. The GPU does a minute of
     // audio in less than a second, and a CPU in about ten; the model may have to be loaded first.
-    int limit = 8 + (int)(n / BYTES_PER_SEC) / 2;
+    int limit = PATIENCE + (int)(n / BYTES_PER_SEC) / 2;
     int fd = dial(base, limit, &host);
     if (fd < 0) {
-        *err = fmt("dictate-server: δεν απαντά στο %s", base);
+        *err = fmt(T("dictate-server: no answer at %s", "dictate-server: δεν απαντά στο %s"), base);
         goto out;
     }
     char *req = fmt("POST /inference HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n"
@@ -133,12 +137,12 @@ char *transcribe(const char *base, const char *pcm, size_t n, size_t *over, int 
         *stuck = !code && ok;
         *err = code && body.n && body.n < 500 ? fmt("dictate-server: %s", body.p)
              : code ? fmt("dictate-server: HTTP %d", code)
-             : ok   ? fmt("dictate-server: κόλλησε (καμία απάντηση σε %d δευτερόλεπτα), ξεκινά ξανά: δοκίμασε σε λίγο.", limit)
-                    : fmt("dictate-server: δεν απάντησε");
+             : ok   ? fmt(T("dictate-server: it got stuck (no answer in %d seconds) and is starting again: try in a moment.", "dictate-server: κόλλησε (καμία απάντηση σε %d δευτερόλεπτα), ξεκινά ξανά: δοκίμασε σε λίγο."), limit)
+                    : fmt(T("dictate-server: it did not answer", "dictate-server: δεν απάντησε"));
         goto out;
     }
     text = segments_text(body.p, over);
-    if (!text) *err = fmt("dictate-server: απάντηση που δεν διαβάζεται");
+    if (!text) *err = fmt(T("dictate-server: an answer that cannot be read", "dictate-server: απάντηση που δεν διαβάζεται"));
 out:
     free(host);
     buf_free(&head);

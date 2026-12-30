@@ -42,7 +42,11 @@ enum { W = 640, H = 240, PAD = 18, RADIUS = 12, STATUS_PX = 14, TEXT_PX = 20 };
 // (only while listening)
 enum { X_SIZE = 26, X_TOP = 10, X_RIGHT = 10, SEND_H = 30, SEND_PAD = 14, SEND_PX = 14, SEND_GAP = 8 };
 static const uint32_t BTN = 0xff2e3035, BTN_HOVER = 0xff3d4046, BTN_TEXT = 0xffffffff;
-static const char SEND_ENTER[] = "Αποστολή+Enter", SEND_ONLY[] = "Αποστολή", COPY[] = "Αντιγραφή", PAUSE[] = "Παύση", RESUME[] = "Συνέχεια"; // the first does what Enter does
+#define SEND_ENTER T("Send+Enter", "Αποστολή+Enter") // what Enter does
+#define SEND_ONLY T("Send", "Αποστολή")
+#define COPY T("Copy", "Αντιγραφή")
+#define PAUSE T("Pause", "Παύση")
+#define RESUME T("Resume", "Συνέχεια")
 static int send_w, sendo_w, copy_w, pause_w; // their widths, measured when drawn
 enum { NONE, CLOSE, SENDB, SENDO, COPYB, PAUSEB, TEXT, TITLE }; // from the right: SENDB Αποστολή+Enter, SENDO Αποστολή, COPYB Αντιγραφή
 static int hover;
@@ -955,7 +959,7 @@ static char *was_in; // the window you were in
 static int p_open(char **err) {
     char *ff = font_file("sans-serif:lang=el");
     if (!ff || FT_Init_FreeType(&ft) || FT_New_Face(ft, ff, 0, &face)) {
-        *err = fmt("δεν βρέθηκε γραμματοσειρά");
+        *err = fmt(T("no font was found", "δεν βρέθηκε γραμματοσειρά"));
         return -1;
     }
     free(ff);
@@ -978,14 +982,14 @@ static int p_open(char **err) {
     was_in = window_now(); // before there is one of ours
     dpy = wl_display_connect(NULL);
     if (!dpy) {
-        *err = fmt("δεν υπάρχει Wayland (dictate -t για το τερματικό)");
+        *err = fmt(T("there is no Wayland (dictate -t for the terminal)", "δεν υπάρχει Wayland (dictate -t για το τερματικό)"));
         return -1;
     }
     struct wl_registry *reg = wl_display_get_registry(dpy);
     wl_registry_add_listener(reg, &registry_listener, NULL);
     wl_display_roundtrip(dpy);
     if (!compositor || !shm || !layer_shell) {
-        *err = fmt("ο compositor δεν έχει wlr-layer-shell (dictate -t για το τερματικό)");
+        *err = fmt(T("the compositor has no wlr-layer-shell (dictate -t for the terminal)", "ο compositor δεν έχει wlr-layer-shell (dictate -t για το τερματικό)"));
         return -1;
     }
     surface = wl_compositor_create_surface(compositor);
@@ -1116,7 +1120,7 @@ static void p_close(void) {
 static int p_done(const char *t, int enter) {
     if (was_in && !window_back(was_in)) { // and to no other
         copy_clipboard(t);
-        notice("Το κείμενο είναι στο πρόχειρο", "Το παράθυρο όπου ήσουν δεν υπάρχει πια, ή δεν ήρθε μπροστά");
+        notice(T("The text is in the clipboard", "Το κείμενο είναι στο πρόχειρο"), T("The window you were in is gone, or did not come to the front", "Το παράθυρο όπου ήσουν δεν υπάρχει πια, ή δεν ήρθε μπροστά"));
         return -1;
     }
     usleep(150000); // it takes the keyboard again

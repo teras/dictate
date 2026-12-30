@@ -103,8 +103,8 @@ static int request(sd_bus *bus, const char *method, const char *session, const c
         if (r == 0) sd_bus_wait(bus, UINT64_MAX);
     }
     if (a->code != 0) {
-        *err = a->code == 1 ? strdup("Η άδεια για πληκτρολόγηση δεν δόθηκε")
-                            : fmt("RemoteDesktop.%s απέτυχε", method);
+        *err = a->code == 1 ? strdup(T("The permission to type was not given", "Η άδεια για πληκτρολόγηση δεν δόθηκε"))
+                            : fmt(T("RemoteDesktop.%s failed", "RemoteDesktop.%s απέτυχε"), method);
         r = -1;
     }
 out:
@@ -205,7 +205,7 @@ static int ei_open(portal *p, int fd, char **err) {
     p->ei = ei_new_sender(NULL);
     ei_configure_name(p->ei, "dictate");
     if (ei_setup_backend_fd(p->ei, fd) == 0 && until(p, &p->ready, 1) == 0) return 0;
-    *err = strdup("Το σύστημα δεν δέχεται ολόκληρο κείμενο (χρειάζεται KDE Plasma 6.8 ή νεότερο)");
+    *err = strdup(T("The system does not take a whole text (KDE Plasma 6.8 or newer is needed)", "Το σύστημα δεν δέχεται ολόκληρο κείμενο (χρειάζεται KDE Plasma 6.8 ή νεότερο)"));
     return -1;
 }
 
@@ -226,7 +226,7 @@ static void portal_close(portal *p) {
 static int portal_open(portal *p, int register_app, const char *token_path, char **err) {
     *p = (portal){0};
     if (sd_bus_open_user(&p->bus) < 0) {
-        *err = strdup("Δεν βρέθηκε το session bus");
+        *err = strdup(T("The session bus was not found", "Δεν βρέθηκε το session bus"));
         return -1;
     }
     if (register_app)
@@ -259,7 +259,7 @@ static int portal_open(portal *p, int register_app, const char *token_path, char
         sd_bus_message_unref(m);
     }
     if (!ok) {
-        if (!*err) *err = strdup("RemoteDesktop: δεν δόθηκε session");
+        if (!*err) *err = strdup(T("RemoteDesktop: no session was given", "RemoteDesktop: δεν δόθηκε session"));
         portal_close(p);
         return -1;
     }
@@ -299,7 +299,7 @@ enum { PIECE = 250 }; // bytes; libei takes at most 255 at once, with its own
 // the desktop went down; and programs of X11 lost those letters anyhow.
 static int portal_type(portal *p, const char *text, int enter, char **err) {
     if (p->closed || until(p, &p->ready, 1) < 0) {
-        *err = strdup("Το σύστημα έκλεισε τη σύνδεση για την πληκτρολόγηση");
+        *err = strdup(T("The system closed the connection for typing", "Το σύστημα έκλεισε τη σύνδεση για την πληκτρολόγηση"));
         return -1;
     }
     int field = in_field(p->bus);
@@ -308,7 +308,7 @@ static int portal_type(portal *p, const char *text, int enter, char **err) {
         field = in_field(p->bus);
     }
     if (!field) {
-        *err = strdup("Το παράθυρο δεν έχει πεδίο που να δέχεται ολόκληρο κείμενο");
+        *err = strdup(T("The window has no field that takes a whole text", "Το παράθυρο δεν έχει πεδίο που να δέχεται ολόκληρο κείμενο"));
         return -2;
     }
     static uint32_t sequence;
@@ -321,13 +321,15 @@ static int portal_type(portal *p, const char *text, int enter, char **err) {
         s += n;
     }
     if (r == 0 && enter) {
-        usleep(30000); // a program may take a text and a key by two ways: the text first
+        // A program of the terminal that is busy for a moment reads the text and the Enter together, takes them for something
+        // pasted, and makes a new line of the Enter. After 30 ms it was so with one that has a prompt, for a text of 400 letters.
+        usleep(300000);
         r = give(p, NULL, 0);
     }
     ei_device_stop_emulating(p->dev);
     ei_dispatch(p->ei);
     if (r == 0) return 0;
-    *err = strdup("Το κείμενο ίσως δεν γράφτηκε ολόκληρο"); // and is not given again: it would be there twice
+    *err = strdup(T("The text may not have been written whole", "Το κείμενο ίσως δεν γράφτηκε ολόκληρο")); // and is not given again: it would be there twice
     return -2;
 }
 
@@ -359,6 +361,7 @@ static void serve_one(int c, portal *p, const char *token_path) {
     while ((n = read(c, tmp, sizeof tmp)) > 0) buf_add(&in, tmp, n);
     char *err = NULL;
     int r = -1;
+    tongue_load(); // it may have been chosen since the login
     if (in.n >= 1) {
         for (int attempt = 0; attempt < 2 && r == -1; attempt++) {
             drain(p);
@@ -370,7 +373,7 @@ static void serve_one(int c, portal *p, const char *token_path) {
             if (r == -1) portal_close(p); // a new session for the second attempt
         }
     }
-    char *reply = r == 0 ? strdup("ok") : fmt("%s", err ? err : "άδειο αίτημα");
+    char *reply = r == 0 ? strdup("ok") : fmt("%s", err ? err : T("an empty request", "άδειο αίτημα"));
     if (write(c, reply, strlen(reply)) < 0) {}
     if (r < 0) fprintf(stderr, "dictate --typist: %s\n", reply);
     free(reply);
@@ -434,7 +437,7 @@ int type_by_typist(const char *sock_path, const char *text, int enter, char **er
     while (ok && (n = read(c, tmp, sizeof tmp)) > 0) buf_add(&in, tmp, n);
     close(c);
     int r = ok && in.p && !strcmp(in.p, "ok") ? 0 : -1;
-    if (r < 0) *err = strdup(in.p ? in.p : "η υπηρεσία δεν απάντησε");
+    if (r < 0) *err = strdup(in.p ? in.p : T("the service did not answer", "η υπηρεσία δεν απάντησε"));
     buf_free(&in);
     return r;
 }

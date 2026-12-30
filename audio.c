@@ -12,6 +12,7 @@
 
 #include "dictate.h"
 
+#ifndef _WIN32 // windows/dictate.c records by itself
 // rec_start runs pw-record on the default source, its audio coming to r->fd, after what r has already.
 int rec_start(recorder *r) {
     int p[2];
@@ -65,6 +66,8 @@ void rec_stop(recorder *r) {
     }
 }
 
+#endif
+
 size_t rec_len(recorder *r) { return r->pcm.n & ~(size_t)1; }
 
 static void le32(unsigned char *p, uint32_t v) {
@@ -108,16 +111,18 @@ const char *wav_pcm(const char *wav, size_t n, size_t *len) {
     return NULL;
 }
 
+#ifndef _WIN32
 int decode_file(const char *path, buf *pcm, char **err) {
     char *argv[] = {"ffmpeg", "-loglevel", "error", "-i", (char *)path, "-f", "s16le", "-ar", "16000", "-ac", "1", "-", NULL};
     int st = run(argv, NULL, 0, pcm);
     if (st != 0) {
-        *err = st < 0 ? fmt("ffmpeg: δεν βρέθηκε") : fmt("ffmpeg: δεν διαβάζει το %s", path);
+        *err = st < 0 ? fmt(T("ffmpeg: not found", "ffmpeg: δεν βρέθηκε")) : fmt(T("ffmpeg: cannot read %s", "ffmpeg: δεν διαβάζει το %s"), path);
         return -1;
     }
     pcm->n &= ~(size_t)1;
     return 0;
 }
+#endif
 
 static int sample(const char *pcm, size_t i) {
     const unsigned char *p = (const unsigned char *)pcm + 2 * i;
@@ -134,11 +139,11 @@ double peak_db(const char *pcm, size_t n) {
 }
 
 char *why_empty(const char *pcm, size_t n, const char *mic) {
-    if (n == 0) return fmt("Δεν ήρθε καθόλου ήχος από το μικρόφωνο (%s).", mic);
+    if (n == 0) return fmt(T("No sound came from the microphone (%s).", "Δεν ήρθε καθόλου ήχος από το μικρόφωνο (%s)."), mic);
     double p = peak_db(pcm, n);
     if (p <= MUTED)
-        return fmt("Το μικρόφωνο (%s) δίνει μόνο σιωπή (μέγιστη στάθμη %.1f dB): μήπως είναι σε σίγαση ή λάθος συσκευή;", mic, p);
-    return fmt("Δεν αναγνωρίστηκε ομιλία (μέγιστη στάθμη %.1f dB).", p);
+        return fmt(T("The microphone (%s) gives only silence (peak level %.1f dB): is it muted, or the wrong device?", "Το μικρόφωνο (%s) δίνει μόνο σιωπή (μέγιστη στάθμη %.1f dB): μήπως είναι σε σίγαση ή λάθος συσκευή;"), mic, p);
+    return fmt(T("No speech was recognised (peak level %.1f dB).", "Δεν αναγνωρίστηκε ομιλία (μέγιστη στάθμη %.1f dB)."), p);
 }
 
 // rms of each 20 ms frame; returns how many

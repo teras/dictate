@@ -21,7 +21,19 @@
 
 #include "dictate.h"
 
-static const char usage[] =
+static const char usage_en[] =
+    "Local dictation.\n"
+    "  dictate              a window with the text while you speak: Enter (or dictate again) types it\n"
+    "                       into the window you were in and presses Enter, Ctrl+Enter without Enter, Esc cancels.\n"
+    "                       Click in the text: what you say goes there. Select: what you say replaces it.\n"
+    "  dictate -t           the same in the terminal: the text is printed and copied\n"
+    "  dictate FILE         transcribe an audio file (anything ffmpeg reads)\n"
+    "  dictate --no-history the dictation is not written to ~/.local/share/dictate/history.log\n"
+    "  dictate --typist     a service that keeps the connection with the portal open for the whole login,\n"
+    "                       so that KDE asks once (dictate-typist.service)\n"
+    "Languages and words: http://127.0.0.1:8611/admin\n"
+    "Variables: DICTATE_KEEP=1 keeps the audio in samples/.\n";
+static const char usage_el[] =
     "Τοπική υπαγόρευση.\n"
     "  dictate              παράθυρο με το κείμενο όσο μιλάς: Enter (ή ξανά dictate) το γράφει\n"
     "                       στο παράθυρο όπου ήσουν και πατά Enter, Ctrl+Enter χωρίς Enter, Esc ακύρωση.\n"
@@ -38,7 +50,7 @@ static const char usage[] =
 #define MIN_FIRST (BYTES_PER_SEC * 3 / 2) // with less audio a model tends to invent text
 #define START_TIMEOUT 2.0                 // seconds to wait for the microphone's first audio
 
-static const char ERR_SERVER[] = "Ο dictate-server δεν απαντά (systemctl --user status dictate-server.socket).";
+#define ERR_SERVER T("dictate-server does not answer (systemctl --user status dictate-server.socket).", "Ο dictate-server δεν απαντά (systemctl --user status dictate-server.socket).")
 
 // ---- settings ----
 
@@ -73,7 +85,7 @@ static char *mic_name(char **err) {
     size_t n = strlen(src);
     if (st != 0 || !n || (n > 8 && !strcmp(src + n - 8, ".monitor"))) {
         free(src);
-        *err = fmt("Δεν βρέθηκε μικρόφωνο (καμία πηγή ήχου στο σύστημα).");
+        *err = fmt(T("No microphone was found (the system has no audio source).", "Δεν βρέθηκε μικρόφωνο (καμία πηγή ήχου στο σύστημα)."));
         return NULL;
     }
     buf list = {0};
@@ -156,9 +168,9 @@ int paste(const char *text, int enter) {
     free(tok);
     free(sock);
     if (r < 0) {
-        fprintf(stderr, "dictate: %s (το κείμενο είναι στο πρόχειρο)\n", err ? err : "");
+        fprintf(stderr, T("dictate: %s (the text is in the clipboard)\n", "dictate: %s (το κείμενο είναι στο πρόχειρο)\n"), err ? err : "");
         copy_clipboard(text);
-        notice("Το κείμενο είναι στο πρόχειρο", err ? err : "");
+        notice(T("The text is in the clipboard", "Το κείμενο είναι στο πρόχειρο"), err ? err : "");
     }
     free(err);
     return r;
@@ -224,7 +236,7 @@ static int wait_key(const view *v) {
 // fail shows an error and waits for a key (or the shortcut) before closing.
 static int fail(const view *v, char *msg) {
     v->listening(0);
-    v->status("Esc κλείσιμο");
+    v->status(T("Esc closes", "Esc κλείσιμο"));
     v->text(msg, 0, 1);
     free(msg);
     wait_key(v);
@@ -248,8 +260,9 @@ typedef struct {
     double resume;      // paused, but the microphone is opening: until when to wait for it
 } session;
 
-static const char PAUSED[] = "Σε παύση, δεν ακούω. Enter αποστολή και Enter, Esc ακύρωση.",
-                  OPENING[] = "Ετοιμασία...", NO_MIC[] = "Σε παύση: δεν έρχεται ήχος από το μικρόφωνο.";
+#define PAUSED T("Paused, not listening. Enter sends and presses Enter, Esc cancels.", "Σε παύση, δεν ακούω. Enter αποστολή και Enter, Esc ακύρωση.")
+#define NO_MIC T("Paused: no sound comes from the microphone.", "Σε παύση: δεν έρχεται ήχος από το μικρόφωνο.")
+#define OPENING T("Getting ready...", "Ετοιμασία...")
 
 // hush closes the microphone. What was said until now stays in the current piece, which goes on after the pause.
 static void hush(session *s, const char *status) {
@@ -324,7 +337,7 @@ static char *settle(session *s, char **err) {
         s->shown = NULL;
         return text;
     }
-    s->v->status("Μεταγραφή...");
+    s->v->status(T("Transcribing...", "Μεταγραφή..."));
     double t0 = now();
     text = hear(pcm + s->cs, n - s->cs, &over, err);
     s->secs = now() - t0;
@@ -364,7 +377,7 @@ static int dictate(const view *v) {
     // the microphone opens at once, the checks run meanwhile
     session S = {.v = v};
     v->listening(0);
-    v->status("Ετοιμασία...");
+    v->status(T("Getting ready...", "Ετοιμασία..."));
     if (rec_start(&S.rec) < 0) {
         unlink(pidfile);
         return fail(v, fmt("pw-record: %s", strerror(errno)));
@@ -384,7 +397,7 @@ static int dictate(const view *v) {
     int started = 0, outcome = 0; // outcome: 1 finish, 2 cancel, 3 no audio
     int enter = 0, copy = 0, again = 0; // again: the shortcut was pressed once more
     double deadline = now() + START_TIMEOUT;
-    S.status = fmt("Ακούω. Enter αποστολή και Enter, Ctrl+Enter χωρίς Enter, Esc ακύρωση. (%s)", mic);
+    S.status = fmt(T("Listening. Enter sends and presses Enter, Ctrl+Enter only sends, Esc cancels. (%s)", "Ακούω. Enter αποστολή και Enter, Ctrl+Enter χωρίς Enter, Esc ακύρωση. (%s)"), mic);
 
     while (!outcome) {
         struct pollfd fds[5] = {{v->fd(), POLLIN, 0}, {sigfd, POLLIN, 0}, {tfd, POLLIN, 0},
@@ -446,7 +459,7 @@ static int dictate(const view *v) {
         v->close();
         return 0;
     }
-    if (outcome == 3) return fail(v, fmt("Δεν έρχεται ήχος από το μικρόφωνο (αποσυνδέθηκε ή δεν αποκρίνεται)."));
+    if (outcome == 3) return fail(v, fmt(T("No sound comes from the microphone (it was unplugged or does not respond).", "Δεν έρχεται ήχος από το μικρόφωνο (αποσυνδέθηκε ή δεν αποκρίνεται).")));
 
     size_t n = rec_len(&S.rec);
     const char *pcm = S.rec.pcm.p;
@@ -486,16 +499,17 @@ static int transcribe_file(const char *file) {
     if (!text) die("%s", err);
     double secs = now() - t0;
     if (!*text) {
-        printf("Τίποτα από το %s.\n", file);
+        printf(T("Nothing from %s.\n", "Τίποτα από το %s.\n"), file);
         return 0;
     }
     save_history(pcm.p, pcm.n, text, secs);
-    printf("\x1b[1mΚείμενο\x1b[0m \x1b[2m(%.2fs)\x1b[0m:\n%s\n", secs, text);
+    printf(T("\x1b[1mText\x1b[0m \x1b[2m(%.2fs)\x1b[0m:\n%s\n", "\x1b[1mΚείμενο\x1b[0m \x1b[2m(%.2fs)\x1b[0m:\n%s\n"), secs, text);
     return 0;
 }
 
 int main(int argc, char **argv) {
     load_settings();
+    tongue_load();
 
     int term = 0, i = 1;
     for (; i < argc && argv[i][0] == '-'; i++) {
@@ -506,9 +520,9 @@ int main(int argc, char **argv) {
             return typist(path(E.run, "typist.sock"), path(E.data, "portal-token"));
         }
         else if (!strcmp(argv[i], "-h") || !strcmp(argv[i], "--help")) {
-            fputs(usage, stdout);
+            fputs(T(usage_en, usage_el), stdout);
             return 0;
-        } else die("άγνωστη επιλογή: %s (dictate -h)", argv[i]);
+        } else die(T("unknown option: %s (dictate -h)", "άγνωστη επιλογή: %s (dictate -h)"), argv[i]);
     }
     if (i < argc && strcmp(argv[i], "toggle")) return transcribe_file(argv[i]); // toggle: what the shortcut ran before
     if (finish_running()) return 0;

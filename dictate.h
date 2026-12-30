@@ -28,6 +28,9 @@ int run(char *const argv[], const char *in, size_t inlen, buf *out);
 void trim(char *s);
 char *conf_path(const char *name); // of a file in ~/.config/dictate
 char *read_file(const char *path); // malloc'd, NULL when it cannot be read
+extern int greek; // the messages are in Greek, not in English
+#define T(en, el) (greek ? el : en)
+void tongue_load(void); // as the user has chosen it in the admin page (settings.c)
 
 // ---- audio.c ----
 typedef struct {

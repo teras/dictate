@@ -1,4 +1,4 @@
-// What the user has chosen, in ~/.config/dictate: the languages (settings), and the words that are put right (words.txt).
+// What the user has chosen, in ~/.config/dictate: the languages, that of the messages too (settings), and the words that are put right (words.txt).
 #define _GNU_SOURCE
 #include <errno.h>
 #include <stdio.h>
@@ -48,10 +48,58 @@ void languages_chosen(const char *both[2]) {
     free(path);
 }
 
-int languages_choose(const char *first, const char *second) {
-    char *path = conf_path("settings"), *s = fmt("language=%s\nsecond=%s\n", first, second ? second : "");
+static char *shortcut; // as saved, NULL: none was chosen
+
+static int choose(const char *first, const char *second, int el) {
+    char *path = conf_path("settings"), *s = fmt("language=%s\nsecond=%s\ninterface=%s\n%s%s%s", first, second ? second : "", el ? "el" : "en",
+                                                 shortcut ? "shortcut=" : "", shortcut ? shortcut : "", shortcut ? "\n" : "");
     int st = write_file(path, s, strlen(s));
     free(s);
     free(path);
     return st;
+}
+
+int languages_choose(const char *first, const char *second) {
+    tongue_load();
+    shortcut_saved();
+    return choose(first, second, greek);
+}
+
+void tongue_load(void) {
+    char *path = conf_path("settings"), *s = read_file(path);
+    greek = s && (!strncmp(s, "interface=el", 12) || strstr(s, "\ninterface=el"));
+    free(s);
+    free(path);
+}
+
+int tongue_choose(int el) {
+    const char *both[2];
+    languages_chosen(both);
+    shortcut_saved();
+    if (choose(both[0], both[1], el)) return -1;
+    greek = el;
+    return 0;
+}
+
+const char *shortcut_saved(void) {
+    char *path = conf_path("settings"), *s = read_file(path), *line = s ? strstr(s, "\nshortcut=") : NULL;
+    free(shortcut);
+    shortcut = NULL;
+    if (line) {
+        line += 10;
+        line[strcspn(line, "\r\n")] = 0;
+        if (*line) shortcut = strdup(line);
+    }
+    free(s);
+    free(path);
+    return shortcut;
+}
+
+int shortcut_save(const char *name) {
+    const char *both[2];
+    languages_chosen(both);
+    tongue_load();
+    free(shortcut);
+    shortcut = strdup(name);
+    return choose(both[0], both[1], greek);
 }

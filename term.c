@@ -22,7 +22,7 @@ static void draw(void) {
 // open turns off line buffering and echo (keys arrive one by one), keeping Ctrl+C.
 static int t_open(char **err) {
     if (tcgetattr(0, &saved) < 0) {
-        *err = fmt("το dictate -t θέλει τερματικό");
+        *err = fmt(T("dictate -t needs a terminal", "το dictate -t θέλει τερματικό"));
         return -1;
     }
     struct termios t = saved;
@@ -72,10 +72,10 @@ static char *t_result(void) { return strdup(body && !failed ? body : ""); }
 
 static int t_done(const char *text, int enter) {
     (void)enter;
-    t_status("Κείμενο:");
+    t_status(T("Text:", "Κείμενο:"));
     t_text(text, 0, 0);
     copy_clipboard(text);
-    printf("\x1b[2m(και στο πρόχειρο)\x1b[0m\n");
+    printf(T("\x1b[2m(and in the clipboard)\x1b[0m\n", "\x1b[2m(και στο πρόχειρο)\x1b[0m\n"));
     return 0;
 }
 

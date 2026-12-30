@@ -49,12 +49,11 @@ static struct {
     int wake; // an eventfd: something is done
 } W = {.mu = PTHREAD_MUTEX_INITIALIZER, .last = &W.todo};
 
-// marks_list is the user's marks.txt, or the one that the program has while there is none.
-extern const char marks_first[] __asm__("_binary_marks_txt_start"), marks_end[] __asm__("_binary_marks_txt_end");
+// marks_list is the user's marks.txt; there are none until some are written in the admin page.
 static char *marks_list(void) {
     char *path = conf_path("marks.txt"), *list = read_file(path);
     free(path);
-    return list ? list : strndup(marks_first, marks_end - marks_first);
+    return list ? list : strdup("");
 }
 
 static void job_free(job *j) {
@@ -84,7 +83,7 @@ static void *model_run(void *arg) {
                 pthread_mutex_unlock(&W.mu);
                 model_free();
                 grow_forget();
-                fprintf(stderr, "το μοντέλο άφησε την κάρτα\n");
+                fprintf(stderr, "the model has left the card\n");
                 pthread_mutex_lock(&W.mu);
                 W.loaded = 0;
                 tell();
@@ -101,7 +100,7 @@ static void *model_run(void *arg) {
         if (j->text) j->text = words_marks(words_file(j->text), marks);
         free(marks);
         if (j->over && j->text) words_marks_after(&j->over, j->text);
-        if (j->text) fprintf(stderr, "%.1fs ήχου σε %.2fs\n", (double)j->n / BYTES_PER_SEC, now() - t0); // never what was said
+        if (j->text) fprintf(stderr, "%.1fs of audio in %.2fs\n", (double)j->n / BYTES_PER_SEC, now() - t0); // never what was said
         else fprintf(stderr, "%s\n", j->err);
 
         pthread_mutex_lock(&W.mu);
@@ -175,7 +174,7 @@ static void ask(conn *c, const request *r) {
     span file = form_field(r, "file"), pcm = {0};
     if (file.p) pcm.p = wav_pcm(file.p, file.n, &pcm.n);
     if (!pcm.p) {
-        answer(c, 400, "text/plain", "θέλω στο πεδίο file ένα WAV: 16 kHz, ένα κανάλι, 16 bit\n");
+        answer(c, 400, "text/plain", T("the field file must be a WAV: 16 kHz, one channel, 16 bit\n", "θέλω στο πεδίο file ένα WAV: 16 kHz, ένα κανάλι, 16 bit\n"));
         return;
     }
     job *j = calloc(1, sizeof *j);
@@ -205,6 +204,7 @@ static int at_home(const conn *c, const request *r) {
 }
 
 static void state(conn *c) {
+    tongue_load();
     char *path = conf_path("words.txt"), *words = read_file(path), *marks = marks_list();
     buf b = {0};
     pthread_mutex_lock(&W.mu);
@@ -216,6 +216,11 @@ static void state(conn *c) {
     json_string(&b, both[0]);
     buf_str(&b, ",\"second\":");
     json_string(&b, both[1] ? both[1] : "");
+    buf_str(&b, greek ? ",\"interface\":\"el\"" : ",\"interface\":\"en\"");
+#ifdef _WIN32
+    buf_str(&b, ",\"shortcut\":");
+    json_string(&b, shortcut_now());
+#endif
     buf_str(&b, ",\"words\":");
     json_string(&b, words ? words : "");
     buf_str(&b, ",\"marks\":");
@@ -252,7 +257,7 @@ static void file_choose(conn *c, const char *name, const char *text) {
 static void admin(conn *c, const request *r) {
     int post = span_is(r->method, "POST");
     if (!at_home(c, r) || (post && !r->ours)) {
-        answer(c, 403, "text/plain", "μόνο από αυτόν τον υπολογιστή, στο http://127.0.0.1:8611/admin\n");
+        answer(c, 403, "text/plain", T("only from this computer, at http://127.0.0.1:8611/admin\n", "μόνο από αυτόν τον υπολογιστή, στο http://127.0.0.1:8611/admin\n"));
         return;
     }
     char *words = lines(form_field(r, "words")), *marks = lines(form_field(r, "marks")), *text = copy(form_field(r, "text")), *first = copy(form_field(r, "first")), *second = copy(form_field(r, "second"));
@@ -270,7 +275,20 @@ static void admin(conn *c, const request *r) {
     else if (post && span_is(r->path, "/admin/languages") && language_known(first) && (!*second || language_known(second))) {
         if (languages_choose(first, second)) answer(c, 500, "text/plain", strerror(errno));
         else answer(c, 200, "text/plain", "");
-    } else answer(c, 404, "text/plain", "δεν υπάρχει\n");
+#ifdef _WIN32
+    } else if (post && span_is(r->path, "/admin/shortcut")) {
+        char *name = copy(form_field(r, "shortcut"));
+        int st = shortcut_take(name);
+        if (st == SHORTCUT_BAD) answer(c, 400, "text/plain", T("These keys cannot be a shortcut.", "Αυτά τα πλήκτρα δεν γίνονται συντόμευση."));
+        else if (st == SHORTCUT_TAKEN) answer(c, 409, "text/plain", T("Another program has this shortcut.", "Αυτή τη συντόμευση την έχει άλλο πρόγραμμα."));
+        else if (shortcut_save(name)) answer(c, 500, "text/plain", strerror(errno));
+        else answer(c, 200, "text/plain", "");
+        free(name);
+#endif
+    } else if (post && span_is(r->path, "/admin/interface") && (span_is(form_field(r, "interface"), "en") || span_is(form_field(r, "interface"), "el"))) {
+        if (tongue_choose(span_is(form_field(r, "interface"), "el"))) answer(c, 500, "text/plain", strerror(errno));
+        else answer(c, 200, "text/plain", "");
+    } else answer(c, 404, "text/plain", T("not found\n", "δεν υπάρχει\n"));
     free(words);
     free(marks);
     free(text);
@@ -293,11 +311,11 @@ static void reads(conn *c) {
             }
             continue;
         }
-        if (code != 200) answer(c, code, "text/plain", "δεν είναι αίτημα που καταλαβαίνω\n");
+        if (code != 200) answer(c, code, "text/plain", T("not a request that I understand\n", "δεν είναι αίτημα που καταλαβαίνω\n"));
         else if (span_is(r.method, "GET") && span_is(r.path, "/")) answer(c, 200, "text/plain", "dictate-server\n");
         else if (span_is(r.method, "POST") && span_is(r.path, "/inference")) ask(c, &r);
         else if (r.path.n >= 6 && !memcmp(r.path.p, "/admin", 6)) admin(c, &r);
-        else answer(c, 404, "text/plain", "GET /, POST /inference ή GET /admin\n");
+        else answer(c, 404, "text/plain", T("GET /, POST /inference or GET /admin\n", "GET /, POST /inference ή GET /admin\n"));
         return;
     }
     if (n == 0 || (errno != EAGAIN && errno != EINTR)) hang_up(c);
@@ -371,6 +389,7 @@ static int door(int *held) {
 
 int main(void) {
     const char *k = getenv("DICTATE_KEEP_MODEL");
+    tongue_load();
     int keep = k && atoi(k) > 0 ? atoi(k) : KEEP, held = 0, in = door(&held);
     if (fcntl(in, F_SETFD, FD_CLOEXEC) || fcntl(in, F_SETFL, O_NONBLOCK)) die("%s", strerror(errno));
     signal(SIGPIPE, SIG_IGN);

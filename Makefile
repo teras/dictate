@@ -31,8 +31,8 @@ LIBS = $(addprefix $(TRANSCRIBE)/build/,src/libtranscribe.a ggml/src/libggml.a g
 dictate-server: $(SERVER) server.h dictate.h $(TRANSCRIBE)/build/src/libtranscribe.a
 	$(CC) $(filter-out -Igen,$(CFLAGS)) -I$(TRANSCRIBE)/include -o $@ $(SERVER) $(LIBS) -lvulkan -lstdc++ -lm -lpthread -ldl
 
-gen/admin.o: admin.html marks.txt | gen
-	ld -r -b binary -z noexecstack -o $@ admin.html marks.txt
+gen/admin.o: admin.html | gen
+	ld -r -b binary -z noexecstack -o $@ admin.html
 
 $(TRANSCRIBE)/build/src/libtranscribe.a:
 	test -d $(TRANSCRIBE) || git clone -q https://github.com/handy-computer/transcribe.cpp $(TRANSCRIBE)
@@ -41,8 +41,34 @@ $(TRANSCRIBE)/build/src/libtranscribe.a:
 	cmake -S $(TRANSCRIBE) -B $(TRANSCRIBE)/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DTRANSCRIBE_VULKAN=ON
 	ninja -C $(TRANSCRIBE)/build transcribe
 
-test: test.c edit.c http.c grow.c words.c marks.txt $(CORE) dictate.h server.h | gen
-	$(CC) $(filter-out -Igen,$(CFLAGS)) -g -fsanitize=address,undefined -o gen/test test.c edit.c http.c grow.c words.c $(CORE) -lm && gen/test
+test: test.c edit.c http.c grow.c words.c settings.c marks.txt $(CORE) dictate.h server.h | gen
+	$(CC) $(filter-out -Igen,$(CFLAGS)) -g -fsanitize=address,undefined -o gen/test test.c edit.c http.c grow.c words.c settings.c $(CORE) -lm && gen/test
+
+# For Windows, made here by MinGW-w64 (windows/): one program, the window and the server. transcribe.cpp is built once more, with
+# the headers of Vulkan from here and a list of its functions in the place of the library, which Windows has with the card's driver.
+WIN      = x86_64-w64-mingw32-
+WINDIR   = $(HOME)/.cache/dictate/win
+WINFLAGS = -std=gnu17 -O2 -Wall -Wextra -D_WIN32_WINNT=0x0A00
+WINOWN   = $(addprefix gen/windows/,dictate.o mic.o give.o compat.o dictate.res)
+WINSAME  = $(addprefix gen/windows/,edit.o words.o grow.o http.o settings.o util.o client.o audio.o model.o server.o)
+WINLIBS  = $(addprefix $(WINDIR)/build/,src/libtranscribe.a ggml/src/ggml.a ggml/src/ggml-cpu.a ggml/src/ggml-vulkan/ggml-vulkan.a ggml/src/ggml-base.a)
+windows: gen/windows/dictate.exe
+gen/windows/dictate.exe: $(WINOWN) $(WINSAME) gen/windows/admin.o $(WINDIR)/build/src/libtranscribe.a
+	$(WIN)gcc -municode -mwindows -static -s -o $@ $(WINOWN) $(WINSAME) gen/windows/admin.o $(WINLIBS) $(WINDIR)/vk/lib/libvulkan-1.a \
+	  -lstdc++ -lpthread -lws2_32 -lwinmm -ld2d1 -ldwrite -ldwmapi -lole32 -lshell32 -lgdi32 -luuid -lm
+$(WINSAME): gen/windows/%.o: %.c dictate.h server.h windows/compat.h | gen/windows
+	$(WIN)gcc $(WINFLAGS) -include windows/compat.h -Iwindows/compat -I$(TRANSCRIBE)/include $(if $(filter server,$*),-Dmain=server_main) -c $< -o $@
+gen/windows/%.o: windows/%.c windows/mic.h windows/give.h windows/compat.h dictate.h | gen/windows
+	$(WIN)gcc $(WINFLAGS) -municode -DUNICODE -D_UNICODE -c $< -o $@
+gen/windows/dictate.res: windows/dictate.rc windows/dictate.manifest | gen/windows
+	$(WIN)windres -I windows -O coff $< $@
+gen/windows/admin.o: admin.html | gen/windows
+	$(WIN)ld -r -b binary -o $@ admin.html
+gen/windows:
+	mkdir -p $@
+
+$(WINDIR)/build/src/libtranscribe.a: windows/engine.sh | $(TRANSCRIBE)/build/src/libtranscribe.a
+	sh windows/engine.sh $(TRANSCRIBE) $(WINDIR)
 
 gen/%.h: $(PROTO)/stable/*/%.xml | gen
 	wayland-scanner client-header $< $@
@@ -76,4 +102,4 @@ install-server: dictate-server
 clean:
 	rm -rf gen dictate dictate-server
 
-.PHONY: test install install-server clean
+.PHONY: test install install-server clean windows
